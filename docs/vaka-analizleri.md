@@ -1,38 +1,36 @@
 # Teknik Vaka Analizleri (Bug Post-Mortems)
 
-Bu doküman, projenin 7 aylık geliştirme sürecinde ve Nexus Mods'ta canlı yayındayken karşılaşılan gerçek mühendislik problemlerini, ilk hatalı varsayımları, kök neden analizlerini ve uygulanan kalıcı çözümleri içerir.
+Bu doküman, projenin geliştirme, test (9 kontrollü test turu · 49 zaman serisi `.csv` raporu) ve Nexus Mods canlı yayın süreçlerinde tespit edilip çözülen gerçek mühendislik problemlerini içerir.
 
 ---
 
-## Vaka 1: Canlı Ortam — Kuşatmada Paralı Asker Terhisi ve `MissingMethodException`
+## Vaka 1: Veri Odaklı Dengeleme — Aşırı Kalabalıkta Sınıfsal Çöküş ve Hayalet Vergi (`V1.0.10`)
 
-**Bağlam:** Mod yayındayken bir oyuncu, kuşatma sırasında tüccarların getirdiği paralı askerlerin (`MerchantSiegeDefenseBehavior`) garnizon limitini aştığı için oyun motoru tarafından her gün otomatik terhis edildiğini bildirdi.
+**Problem (Test Raporlarıyla Tespiti):**
+- **Sınıfsal Çöküş:** İlk aşırı kalabalık formülünde kapasite aşıldığında en yüksek cezanın Avam sınıfına uygulanması hedeflenmişti. Yapılan oyun içi test ölçümlerinde (`Mod Test sonuçları`, Ağustos 2026) tek bir şehirde Avam günde `-300` erirken Zanaatkâr `+90`, Tüccar `+114`, Soylu `+14` büyümeye devam etti *(mevcut nüfuslar: 10.500 / 8.600 / 2.800 / 500)*. Bu durum uzun vadede alt tabakayı tamamen yok eden bir mantık hatası oluşturuyordu.
+- **Hayalet Vergi:** Bir sınıfın nüfusu sıfıra indiğinde dahi cüzdandaki refah payı (`WealthShare`) kaldığı için o sınıf vergi üretmeye devam ediyordu.
 
-**İlk Deneme ve Alınan Hata:**
-- İlk yaklaşımda garnizon limitinin `DefaultSettlementGarrisonModel` içinde hesaplandığı varsayılarak bu sınıfa yama yazıldı.
-- Ancak hedef metot imzası uyuşmadığı için oyun açılışında `MissingMethodException` çökmesi yaşandı.
+**Kök Neden:**
+- Kapasite aşımında sınıf bazlı asimetrik ceza, büyüme çarpanlarını dengeleyemiyordu.
+- Vergi formülü yalnızca refah payına bağlıydı; mevcut sınıf nüfusunu bir sönümleme/doygunluk çarpanı olarak hesaba katmıyordu.
 
-**Kök Neden Analizi (`dnSpy`):**
-- Derlenmiş `TaleWorlds.CampaignSystem.dll` kütüphanesi `dnSpy` ile incelendiğinde, Bannerlord mimarisinde garnizonların yerleşkeye bağlı pasif bir sayı değil, birer `MobileParty` nesnesi olarak temsil edildiği görüldü.
-- Garnizon kapasite sınırının da `DefaultSettlementGarrisonModel` yerine `DefaultPartySizeLimitModel` (`CalculateMobilePartyMemberSizeLimit`) üzerinden hesaplandığı tespit edildi.
-
-**Tasarım Kararı ve Çözüm:**
-- **Alternatif (Reddedildi):** Paralı askerleri garnizon yerine milis havuzuna kaydırmak kolay bir geçici çözümdü ancak hem rol yapma/oyun mantığını bozuyor hem de garnizon maaş/savaş mekaniklerinden koparıyordu.
-- **Uygulanan Çözüm:** `MerchantSiegeDefenseBehavior` içinde kuşatmada kiralanan asker sayısını takip eden bellek yapısı (`_addedMerchantsCount` + `GetAddedMerchantsCount`) üzerinden, yalnızca kuşatma süresince garnizon kapasitesini dinamik artıran ve kuşatma bitince eski haline döndüren Harmony Postfix yaklaşımıyla sorun çözüldü.
+**Çözüm:**
+1. Aşırı kalabalık cezası (`DefaultPopulationModel.GetOvercrowdingEffectForClass`) tüm sınıflara kendi nüfuslarıyla orantılı ve büyüme hızını kesin olarak frenleyecek şekilde (`overcapacityRatio * 0.15f`) yeniden yazıldı; kapasiteye yaklaşırken büyümeyi yumuşatan boşluk çarpanı eklendi.
+2. `PopulationTaxModel.GetBaseTaxForClass` içine erken çıkış (`if (currentPop <= 0) return 0f;`) ve dinamik doygunluk katsayısı (`currentPop / (currentPop + doygunlukSabiti)`) eklendi.
 
 ---
 
 ## Vaka 2: Köy Sivil Savunmacılarının Profesyonel Milisleri Silmesi (`V1.0.10` – `V1.1.1`)
 
-**Problem:** Köylerin nüfusuna oranla silahlanan sivil halkın (`settlement.Culture.Villager`) günlük döngüde köy milis birliğine eklenmesiyle birlikte, oyun motoru milis parti kapasitesinin aşıldığını algılayıp köyün kendi eğittiği zırhlı profesyonel milisleri terhis etmeye başladı.
+**Problem:** Köylere nüfuslarının belirli bir oranında sivil savunmacı (`settlement.Culture.Villager`) eklendiğinde, oyun motoru milis parti limitinin aşıldığını algılayıp köyün kendi eğittiği zırhlı profesyonel milisleri terhis etmeye başladı.
 
 **Kök Neden:**
-- Bannerlord'da köy milis birliği de bir `MobileParty` limitine tabidir.
-- Ayrıca `MemberRoster`'a doğrudan birlik eklenip `settlement.Militia` sayacı senkronize edilmediğinde veya toplam milis üzerinden işlem yapıldığında, oyun motoru fazla gördüğü birimleri (profesyoneller dahil) günlük kontrolde siliyordu.
+- Bannerlord'da köy milis birliği de bir `MobileParty` kapasite sınırına tabidir.
+- Ayrıca `MemberRoster`'a doğrudan birlik eklenip `settlement.Militia` sayacı senkronize edilmediğinde, motor fazla gördüğü birimleri (profesyoneller dahil) günlük kontrolde siliyordu.
 
 **Çözüm (İki Katmanlı):**
-1. **Kapasite Kalkanı (`PopulationPartySizeLimitModel`):** `DefaultPartySizeLimitModel.GetPartyMemberSizeLimit` metodu override edilerek köy milis partilerinin kapasitesi, köyün savaşabilir nüfusuna oranla dinamik artırıldı.
-2. **Sadece Fark (Delta) Senkronizasyonu (`PopulationBehavior`):** Profesyonel milislere hiç dokunmadan yalnızca `Villager` sayısının hedef ile farkı (`difference`) hesaplanıp hem `MemberRoster`'a hem `settlement.Militia` değerine işlendi.
+1. **Kapasite Kalkanı (`PopulationPartySizeLimitModel`):** `DefaultPartySizeLimitModel.GetPartyMemberSizeLimit` metodu override edilerek köy milis partilerinin kapasitesi savaşabilir nüfusa göre dinamik artırıldı.
+2. **Sadece Fark (Delta) Senkronizasyonu (`PopulationBehavior`):** Profesyonel milislere dokunmadan yalnızca `Villager` hedef farkı (`difference`) hesaplanıp hem `MemberRoster`'a hem `settlement.Militia` değerine işlendi.
 
 ```csharp
 int currentPeasantsInRoster = militiaParty.MemberRoster.GetTroopCount(peasantCharacter);
@@ -45,7 +43,7 @@ if (difference != 0)
 }
 ```
 
-**Sonuç:** `PopulationDataExporter` ile tüm harita `.csv` çıktısına dökülerek köylerin hem sivil savunmacıları hem profesyonel milisleri aynı anda koruduğu doğrulandı.
+**Veri ile Doğrulama (`Test 7` & `Test 9`):** `PopulationDataExporter` ile **307 köyün** 91 oyun günü boyunca (`Gün 91142 → 91233`) `.csv` çıktısı alındı; yerleşkelerin hem sivil hem profesyonel milisleri aynı anda koruduğu doğrulandı *(ör. `Alantas`: 215 sivil + 112 profesyonel; `Talivel`: 279 sivil + 185 profesyonel)*.
 
 ---
 
@@ -54,26 +52,26 @@ if (difference != 0)
 **Problem:** *War Sails (`NavalDLC`)* eklentisi aktif edildiğinde Klan ekranına eklenen "Nüfus Politikaları" sekme butonu çalışmayı durdurdu.
 
 **Kök Neden:**
-- `dnSpy` incelemesinde `NavalDLC` eklentisinin Klan ekranında standart `ClanManagementVM` yerine `NavalDLC.ViewModelCollection.ClanManagement.NavalClanManagementVM` sınıfını devreye soktuğu görüldü.
+- `dnSpy` incelemesinde `NavalDLC` eklentisinin Klan ekranında standart `ClanManagementVM` yerine `NavalDLC.ViewModelCollection.ClanManagement.NavalClanManagementVM` sınıfını kullandığı tespit edildi.
 - Ana moddaki `NufusPolitikaMixin` yalnızca `ClanManagementVM` sınıfını hedeflediği için DLC aktifken bağlanamıyordu.
 
 **Mimari Ödünleşim ve Çözüm:**
-- Ana projeye doğrudan `NavalDLC.dll` referansı eklemek, DLC sahibi olmayan tüm oyuncularda `FileNotFoundException` / tip yükleme çökmesine yol açacaktı.
-- Bunun yerine çözüm dosyasına ikinci ve bağımsız bir proje (`NufusModu.WarSailsPatch`) eklendi. Bu modül `SubModule.xml` üzerinden `PopulationAndCasteSystem` + `NavalDLC` bağımlılıklarını şart koşarak yalnızca DLC'li kurulumlarda aktif olur ve ana moddaki `NufusPopupVM` ile `DilAsistanı` sınıflarını kod tekrarı olmadan kullanır.
+- Ana projeye doğrudan `NavalDLC.dll` referansı eklemek, DLC sahibi olmayan oyuncularda açılış çökmesine yol açacaktı.
+- Bunun yerine çözüm dosyasına bağımsız bir adaptör projesi (`NufusModu.WarSailsPatch`) eklendi. `SubModule.xml` üzerinden yalnızca hem `PopulationAndCasteSystem` hem `NavalDLC` aktifse yüklenir ve ana moddaki `NufusPopupVM` ile `DilAsistanı` sınıflarını kod tekrarı olmadan yeniden kullanır.
 
 ---
 
 ## Vaka 4: Farklı Sistemlerde Refah Arayüzü Tooltip Çökmesi ve Kale Eksikliği (`OverlayPatch`)
 
-**Problem:** Yerleşke üst barındaki Refah (*Prosperity*) alanına entegre edilen nüfus özeti tooltip'i geliştirme makinesinde sorunsuz çalışırken, başka bir oyuncunun bilgisayarında fareyle üzerine gelindiğinde oyunun çökmesine neden oldu. Ayrıca kalelerde refah detayı düzgün çekilemiyordu.
+**Problem:** Yerleşke üst barındaki Refah (*Prosperity*) alanına entegre edilen nüfus özeti tooltip'i geliştirme makinesinde sorunsuz çalışırken, başka bir bilgisayarda fareyle üzerine gelindiğinde çökme yaşandı. Ayrıca kalelerin refah detayı eksik kalıyordu.
 
 **Kök Neden:**
-- Bannerlord'da `BasicTooltipViewModel` içine verilen lambda fonksiyonu, fare üzerine gelindiğinde (lazy evaluation) çağrılır. Farklı mod kurulumlarında veya kale/yerleşke geçiş anlarında `settlement.Town` referansının beklenen durumda olmaması ya da native `CampaignUIHelper` çağrısının beklenmeyen hata fırlatması UI katmanını doğrudan çökertebiliyordu.
-- İlk sürümde yalnızca `settlement.IsTown` kontrolü yapıldığı için kalelerin (`IsCastle`) refah tooltip'i de eksik kalıyordu.
+- Bannerlord'da `BasicTooltipViewModel` içine verilen lambda fonksiyonu fare üzerine gelindiğinde çağrılır. Farklı ortam/mod kombinasyonlarında `settlement.Town` referansı veya native `CampaignUIHelper` çağrısı beklenmeyen hata fırlattığında UI katmanı çöküyordu.
+- İlk sürümde yalnızca `settlement.IsTown` kontrol edildiği için kaleler (`IsCastle`) kapsam dışı kalmıştı.
 
 **Çözüm (`OverlayPatch.cs`):**
-- Hem `IsTown` hem `IsCastle` için `settlement.Town != null` koruması eklendi.
-- Native tooltip çağrısı `try-catch` bloğuyla izole edilerek üçüncü parti mod çakışmalarında dahi modun kendi nüfus raporunun çökmeden gösterilmesi sağlandı.
+- `IsTown || IsCastle` kontrolü ve `settlement.Town != null` koruması eklendi.
+- Native tooltip çağrısı `try-catch` bloğuyla izole edilerek uyumsuzluk durumunda dahi modun kendi nüfus raporunun çökmeden gösterilmesi sağlandı.
 
 ```csharp
 __instance.ProsperityHint = new BasicTooltipViewModel(() =>
@@ -98,20 +96,27 @@ __instance.ProsperityHint = new BasicTooltipViewModel(() =>
 
 ## Vaka 5: Az Nüfuslu Sınıflarda Küsurat Kaybı (`FractionPool`) (`V1.0.11`)
 
-**Problem:** Soylular gibi nüfusu küçük sınıfların günlük nüfus artışı `+0.15` ile `+0.40` arasında kalıyordu. Her gün doğrudan tam sayıya (`int`) dönüştürüldüğü için bu değerler sıfırlanıyor ve soylu sınıfı zaman içinde hiç büyüyemiyordu.
+**Problem:** Soylular gibi nüfusu küçük sınıfların günlük nüfus artışı `+0.15` ile `+0.40` aralığında kalıyordu. Doğrudan `int` dönüşümü yapıldığında bu artışlar her gün sıfırlanıyor ve soylu sınıfı zaman içinde büyüyemiyordu.
 
 **Çözüm:**
-- `PopulationStats` sınıfına her bir sınıf için `SaveableField` ile korunan 6 adet `float` küsurat havuzu (`NobleFractionPool`, `MerchantFractionPool` vb.) eklendi.
-- Günlük hesaplanan ondalık değişim havuza eklenir; havuz `+1` veya `-1` tam eşiğine ulaştığında yalnızca tam kısım nüfusa aktarılır ve artan küsurat sonraki güne taşınır.
+- `PopulationStats` sınıfına her sınıf için `SaveableField` ile kaydedilen 6 adet `float` küsurat havuzu (`NobleFractionPool` vb.) eklendi.
+- Günlük ondalık artış havuza eklenir; havuz tam sayı eşiğine (`>= 1` veya `<= -1`) ulaştığında yalnızca tam kısım nüfusa aktarılır ve artan küsurat sonraki güne taşınır.
 
 ---
 
 ## Vaka 6: Simülasyon Durum (State) ve Olay Zamanlaması Hataları
 
-Geliştirme ve test süreçlerinde yakalanıp düzeltilen kritik mantık ve veri tutarlılığı hataları:
-
-1. **Nüfusun 4'e Katlanması Bug'ı (`V1.0.10`):** `V1.0.7` sürümünde veri modeli *hane sayısından* doğrudan *kişi sayısına* geçirildikten sonra, kuşatma/yağma sonrası nüfus eksiltme bloğunda kalan eski `haneOrtalaması (4)` çarpanı yüzünden kalan nüfus ekranda 4 katına fırlıyordu (ör. 700 → 2800). Kalan nüfus doğrudan sınıf toplamlarına eşitlenerek hata giderildi.
+1. **Nüfusun 4'e Katlanması Bug'ı (`V1.0.10`):** `V1.0.7`'de veri modeli *hane sayısından* doğrudan *kişi sayısına* geçirildikten sonra, kuşatma/yağma sonrası nüfus eksiltme bloğunda kalan eski `haneOrtalaması (4)` çarpanı yüzünden kalan nüfus ekranda 4 katına fırlıyordu (ör. 700 → 2800). Toplam nüfus doğrudan güncel sınıf toplamlarına eşitlenerek hata giderildi.
 2. **AI Kapsam (Scope) Hatası (`V1.0.11`):** `PopulationBehavior.OnDailyTickSettlement` içindeki blok kapsamı nedeniyle Utility AI karar motoru yalnızca köylerde tetikleniyordu. Kapsam düzeltilerek şehir, kale ve köylerin tamamı günlük karar döngüsüne bağlandı.
-3. **Yağma Event Zamanlaması ve Hayalet Vergi (`V1.0.10`):** Yağma nüfus kaybı `VillageBeingRaided` (yağma başladı) yerine `VillageLooted` (yağma tamamlandı) olayına taşındı; böylece yağmayı yarıda bırakıp kaçan lordların köy nüfusunu haksız silmesi önlendi. Ayrıca yağmalanmış köylerde arayüzün gelir göstermesi engellendi.
-4. **Şehir Düştüğünde Yanlış Terhis Koruması (`V1.0.7`):** Kuşatma savunmasında eklenen zanaatkâr/paralı askerlerin kuşatma bitiminde terhis edilmesi sırasında, şehir düşüp el değiştirmişse yeni sahibin garnizon/milisinden yanlışlıkla asker silinmesini engellemek için kuşatma başında `_originalOwners` sözlüğü kaydedildi; sahip değiştiyse terhis işlemi erken kesiliyor.
-5. **Üçüncü Parti Kültür Fallback Zinciri:** `MerchantSiegeDefenseBehavior` içinde kültür modlarında `Guard` veya `CaravanGuard` eksik olabileceğinden `BasicMercenaryTroops → EliteMilitiaTroop`, `GarrisonParty` yoksa `MilitiaPartyComponent` şeklinde çok kademeli geri dönüş zinciri kuruldu.
+3. **Yağma Event Zamanlaması, Travma ve Hayalet Vergi (`V1.0.10`):** Yağma kaybı `VillageBeingRaided` yerine `VillageLooted` olayına taşındı; yağmalanan köylerde mutluluğun `92` seviyesinde kalması çelişkisi savaş/yağma travmasıyla giderildi ve yağmalanan köylerde arayüzün gelir göstermesi kapatıldı.
+4. **Şehir Düştüğünde Yanlış Terhis Koruması (`V1.0.7`):** Kuşatma savunmasında eklenen zanaatkâr/paralı askerlerin kuşatma bitiminde terhis edilmesi sırasında şehir el değiştirmişse yeni sahibin birliklerinden yanlışlıkla asker silinmesini önlemek için `_originalOwners` kontrolü eklendi.
+5. **Üçüncü Parti Kültür Fallback Zinciri:** `MerchantSiegeDefenseBehavior` içinde kültür modlarında `Guard`/`CaravanGuard` eksik olabileceğinden `BasicMercenaryTroops → EliteMilitiaTroop`, `GarrisonParty` yoksa `MilitiaPartyComponent` şeklinde geri dönüş zinciri kuruldu.
+
+---
+
+## Bilinen Açık Sorunlar ve Planlanan İyileştirmeler (Known Issues)
+
+Canlı topluluk bildirimleri ve iç testlerden tespit edilen, ancak büyük oyun güncellemeleri nedeniyle sonraki sürüm için sıraya alınmış açık teknik borçlar:
+
+1. **Kuşatma Paralı Asker Garnizon Kapasitesi (Topluluk Bildirimi):** `MerchantSiegeDefenseBehavior` ile kuşatmada garnizona eklenen paralı askerlerin mevcut garnizon kapasitesini aşması durumunda oyun motoru tarafından terhis edilme riski raporlanmıştır. `dnSpy` incelemesiyle garnizon limitinin `DefaultPartySizeLimitModel` üzerinden yönetildiği doğrulanmış ve `GetAddedMerchantsCount` hazırlığı eklenmiştir; dinamik kapasite yaması sonraki sürümde tamamlanacaktır.
+2. **Oturum Değişiminde `static` Veri Temizliği:** Oyunu kapatmadan ana menüye dönülüp sıfırdan yeni bir sefer başlatıldığında `PopulationBehavior.PopulationData` statik sözlüğündeki eski referansların temizlenmemesi nedeniyle ilk başlatma (`InitializeData`) tetiklenmemektedir. Sonraki sürümde oturum sıfırlama temizliği eklenecektir.
