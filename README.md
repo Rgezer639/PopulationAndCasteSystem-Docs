@@ -32,7 +32,7 @@ Bannerlord'un standart yerleşke yönetimi, nüfusu ve toplumsal sınıfları so
 | **Enjeksiyon ve Arayüz** | Harmony (`0Harmony` — Runtime Postfix Patching), `Bannerlord.UIExtenderEx` (Prefab & ViewModel Mixin), MVVM |
 | **Tersine Mühendislik** | `dnSpy` ile dokümantasyonu sınırlı derlenmiş kütüphanelerin (`TaleWorlds.CampaignSystem.dll`, `NavalDLC.dll`) analizi |
 | **Yerelleştirme ve Veri** | `XmlDocument` tabanlı özel sözlük katmanı (`DilAsistanı`), `#if DEBUG` CSV veri dışa aktarımı ve AI karar günlüğü |
-| **Geliştirme Süreci** | Mart 2026 (`V1.0.0`) – Ekim 2026 (`V1.1.1`) · 16 sürüm · 2 proje · 50+ sınıf (~6.800+ satır C#) |
+| **Geliştirme Süreci** | Ekim 2025 – Ekim 2026 (~1 yıl) · 16 arşivlenmiş sürüm (`V1.0.0`–`V1.1.1`) · 2 proje · 50+ sınıf (~6.800+ satır C#) |
 
 ---
 
@@ -93,7 +93,8 @@ flowchart LR
 | --- | --- | --- |
 | **Çalışma Sırası & Tutarlılık** | Günlük döngüde çakışan güncellemelerin önlenmesi, arayüz-motor senkronizasyonu ve dalgalanma amortisörü | [Mimari Dokümantasyon](docs/mimari.md) |
 | **Utility AI Tasarımı** | 3 bağımsız kulvar, cooldown yönetimi, 200/50 nüfuz iflas kilitleri ve en fazla 2 acil politika sınırı | [Mimari Dokümantasyon](docs/mimari.md#utility-ai-karar-motoru) |
-| **Tersine Mühendislik & Canlı Hatalar** | Garnizon `MissingMethodException` krizi, köy milis terhis çakışması ve `OverlayPatch` tooltip çökmesi | [Vaka Analizleri](docs/vaka-analizleri.md) |
+| **Veri Odaklı Doğrulama (QA)** | 9 test turu, 49 zaman serisi `.csv` raporu (393 yerleşke / 307 köy) ve 9.200+ satır AI karar günlüğü ile simülasyon testi | [Mimari Dokümantasyon](docs/mimari.md#8-veri-odakli-test-ve-teshis-araclari-if-debug) |
+| **Canlı & Simülasyon Hataları** | Aşırı kalabalıkta sınıfsal çöküş, köy milis terhis çakışması ve `OverlayPatch` tooltip çökmesi | [Vaka Analizleri](docs/vaka-analizleri.md) |
 | **Modüler DLC Uyumluluğu** | War Sails DLC ile değişen `ClanManagementVM` yapısının ana modu kırmadan ikinci projeyle çözülmesi | [Vaka Analizleri](docs/vaka-analizleri.md#vaka-3-war-sails-dlc-arayuz-kirilmasi-ve-adaptor-projesi) |
 | **Sayısal Kararlılık** | Az nüfuslu sınıflarda `int` yuvarlama kaybının kalıcı küsurat havuzu (`FractionPool`) ile çözülmesi | [Vaka Analizleri](docs/vaka-analizleri.md#vaka-5-az-nufuslu-siniflarda-kusurat-kaybi-fractionpool) |
 | **Yerelleştirme & Fallback** | Topluluğun tek XML dosyasıyla çeviri ekleyebilmesi için sıfırdan `DilAsistanı` + 3. parti mod geri dönüş zincirleri | [Mimari Dokümantasyon](docs/mimari.md#ozel-yerellestirme-katmani-dilasistani) |
