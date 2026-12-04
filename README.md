@@ -6,7 +6,7 @@ Mount &amp; Blade II: Bannerlord için C# / .NET ile geliştirilen nüfus, kast 
 **Mount & Blade II: Bannerlord** için **C# / .NET Framework 4.7.2** ile geliştirilen; yerleşke demografisi, toplumsal kast ekonomisi, genişletilebilir politika motoru ve **Utility AI (Fayda-Skor)** tabanlı otonom yönetim simülasyonu modunun mimari dokümantasyonu ve mühendislik vaka analizleridir.
 
 > **Canlı Yayın (Nexus Mods):** [Population and Caste System](https://www.nexusmods.com/mountandblade2bannerlord/mods/12942)  
-> **Topluluk İstatistikleri:** 428 benzersiz indirme · 684 toplam indirme · 5.646 görüntüleme · Türkçe + 7 dil desteği *(English, Deutsch, Français, Español, Italiano, Русский, 简体中文)*
+
 
 ---
 
