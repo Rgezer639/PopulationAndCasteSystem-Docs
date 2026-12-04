@@ -1,6 +1,6 @@
 # Sürüm Geçmişi ve Mühendislik Evrimi (`V1.0.0` – `V1.1.1`)
 
-Bu kronoloji, Mart 2026 ile Ekim 2026 arasında geliştirilen 16 sürümün temel mimari dönüm noktalarını ve hata çözümlerini özetler.
+Bu kronoloji, **Ekim 2025**'te başlatılan projenin büyüyüp modülerleşmesiyle birlikte **Mart 2026 (`V1.0.0`)** itibarıyla düzenli olarak arşivlenen 16 sürümün temel mimari dönüm noktalarını ve hata çözümlerini özetler.
 
 ---
 
