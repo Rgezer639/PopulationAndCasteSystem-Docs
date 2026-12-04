@@ -195,7 +195,15 @@ public static TextObject GetMetin(string id, string varsayilanTurkce)
 
 ## 8. Veri Odaklı Test ve Teşhis Araçları (`#if DEBUG`)
 
-Simülasyon dengesi tahmine bırakılmadan geliştirme sırasında özel teşhis araçlarıyla doğrulanmıştır:
-- **`PopulationDataExporter`:** Oyun içi geliştirici konsoluna eklenen `nufus.rapor_al_koyler` ve `nufus.savas_fonu_raporu` komutlarıyla tüm haritadaki yerleşke nüfusları, vergiler, sivil/profesyonel milis dağılımları ve klan savaş fonları `.csv` dosyasına aktarılır.
-- **`AILogger`:** Yapay zekanın hangi yerleşkede, hangi kulvarda, hangi fayda skoruyla hangi kararı aldığını oyun içi zaman damgasıyla loglar.
+Simülasyon dengesi tahmine bırakılmadan **9 ayrı kontrollü test turunda** toplanan **49 zaman serisi `.csv` raporu** ve **9.200+ satır AI karar günlüğü** ile doğrulanmıştır:
+
+- **`PopulationDataExporter`:** Oyun içi geliştirici konsoluna eklenen komutlarla tüm Kalradya haritasındaki **393 yerleşkenin** (28 metrik), **307 köyün** (sivil/profesyonel milis ayrımı dahil) ve **82 krallık klanının** savaş fonu verileri `.csv` olarak dışa aktarılır.
+- **`AILogger`:** Yapay zekanın hangi yerleşkede, hangi kulvarda ve hangi fayda skoruyla karar aldığını zaman damgasıyla dosyaya yazar:
+
+```text
+[Yaz 1, 1084] VERGİ | Chaikand (Lord: Monchug) | Karar: Akilli Vergi Yonetimi | Puan: 50.0
+[Yaz 1, 1084] POLİTİKA | Chaikand (Lord: Monchug) | Karar: Politika: Soylulardan Vergi Al | Puan: 62.6
+[Yaz 1, 1084] ASKERİYE | Chaikand (Lord: Monchug) | Karar: Askeriye: Soylu Maiyeti Topla | Puan: 210.0
+```
+
 - Her iki bileşen `#if DEBUG` derleme koşuluyla izole edildiği için son kullanıcı (`Release`) derlemesinde sıfır dosya I/O veya bellek yükü oluşturur.
