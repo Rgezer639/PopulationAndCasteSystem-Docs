@@ -131,6 +131,13 @@ Modun derlenmiş sürümü ve opsiyonel War Sails yaması yalnızca resmi dağı
 
 ---
 
+## Geliştirme Süreci ve Yapay Zeka Kullanımı
+
+Bu proje, **yapay zeka destekli geliştirme (AI-assisted development)** yaklaşımıyla geliştirilmiştir. Şeffaflık adına sorumluluk dağılımı şu şekildedir:
+
+- **Geliştirici Sorumluluğu (Tasarım, Mimari ve Doğrulama):** Sistem kurgusu (kast ekonomisi, politika havuzu, kuşatma savunma olayları, soylu asker çağrısı), sınıfların tek sorumluluk ilkesine göre ayrılması, MVVM veri akışının planlanması, günlük döngü (*Daily Tick*) sırası, `dnSpy` ile kapalı kütüphanelerin incelenmesi, harici kaynak araştırması, üretilen tüm kodların projeye eklenmeden önce incelenip revize edilmesi ve 9 test turu / 49 CSV raporuyla doğrulanması bizzat tarafımdan yürütülmüştür.
+- **Yapay Zeka Araçlarının Rolü:** Büyük strateji oyunlarındaki hesaplama yaklaşımlarının karşılaştırılması, belirlenen mimari ve spesifikasyonlara uygun C# sınıf/metot taslaklarının ve tekrar eden arayüz/XML kodlarının hızlandırılması ile Türkçe/İngilizce dışındaki dil çevirilerinin hazırlanmasında yardımcı araç olarak kullanılmıştır.
+
 ## Kaynak Kod ve Teknik Değerlendirme Notu
 
 Bu depo; modun **mimari dokümantasyonu, teknik vaka analizleri ve sürüm günlüğü** için hazırlanmıştır. Fikri mülkiyet ve resmi dağıtım bütünlüğünü korumak amacıyla tam kaynak kod herkese açık olarak paylaşılmamaktadır *(bakınız: [LICENSE](LICENSE))*.
